@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlagPilot — From a prompt to a running Flagsmith experiment in 2 minutes</title>
+<meta name="description" content="FlagPilot turns a plain-language A/B test idea into copy-paste Flagsmith CLI commands, SDK code and a traffic simulator — with a human review step before anything runs. Built for Toggle Wars Track 02.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%236c5ce7'/><text x='50' y='68' font-size='58' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>F</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">🚩 <strong>FlagPilot</strong> <span class="tag">Toggle Wars · Track 02</span></div>
+  <div class="envbox">
+    <label for="envKey">Flagsmith Environment Key</label>
+    <input id="envKey" type="text" spellcheck="false" autocomplete="off" placeholder="Client-side environment key">
+    <button id="saveKey" class="btn small">Save</button>
+    <span id="keySaved" class="saved-note" hidden>Saved ✓</span>
+  </div>
+</header>
+
+<main>
+  <!-- HERO — dogfooded by the real Flagsmith flag `flagpilot_cta` -->
+  <section class="hero">
+    <h1 id="cta-headline">From an idea to a running Flagsmith experiment in 2 minutes.</h1>
+    <p id="cta-sub">The official setup prompt is 8 steps, ~136 lines, ~30 minutes of manual work. FlagPilot turns it into one plain-language form — then gives you copy-paste CLI commands, SDK code and a traffic simulator. A human reviews everything before anything runs.</p>
+    <a id="cta-button" class="btn primary big" href="#builder">Build my experiment ↓</a>
+    <p class="dogfood-note">⚑ This page is dogfooded: its headline and button are driven by the live multivariate flag <code>flagpilot_cta</code>, and the results panel below is gated by the boolean flag <code>results_panel</code>. If the flags don't exist yet, sensible defaults are shown — nothing breaks.</p>
+  </section>
+
+  <!-- 1. BUILDER -->
+  <section id="builder" class="card">
+    <h2>1 · Experiment builder</h2>
+    <p class="hint">Plain language in, Flagsmith commands out. Nothing is created or changed in your Flagsmith project by this page — you run the generated commands yourself after reviewing them.</p>
+    <form id="builderForm" autocomplete="off">
+      <div class="grid2">
+        <label>What are you testing?
+          <input id="fTest" type="text" value="Checkout button copy" required>
+        </label>
+        <label>Flag name <span class="muted">(lowercase, letters / numbers / _ / -)</span>
+          <input id="fFlag" type="text" value="checkout_button" required>
+        </label>
+        <label>Variation A — label
+          <input id="fVarALabel" type="text" value="Buy now">
+        </label>
+        <label>Variation A — key
+          <input id="fVarAKey" type="text" value="control">
+        </label>
+        <label>Variation B — label
+          <input id="fVarBLabel" type="text" value="Get it today">
+        </label>
+        <label>Variation B — key
+          <input id="fVarBKey" type="text" value="variant-a">
+        </label>
+        <label>Variation C — label <span class="muted">(optional)</span>
+          <input id="fVarCLabel" type="text" placeholder="e.g. Try it free">
+        </label>
+        <label>Variation C — key <span class="muted">(optional)</span>
+          <input id="fVarCKey" type="text" placeholder="e.g. variant-b">
+        </label>
+        <label>Success event name <span class="muted">(case-sensitive — must match your code exactly)</span>
+          <input id="fEvent" type="text" value="checkout_completed" required>
+        </label>
+        <label>Traffic in experiment (%)
+          <input id="fTraffic" type="number" min="1" max="100" value="100">
+        </label>
+        <label>Experiment name
+          <input id="fExpName" type="text" value="Checkout button copy test">
+        </label>
+        <label>Environment
+          <select id="fEnv">
+            <option value="Development" selected>Development</option>
+            <option value="Production">Production</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit" class="btn primary">Generate commands →</button>
+    </form>
+
+    <div id="builderOutput" hidden>
+      <h3>Human review — read before you run anything</h3>
+      <ol class="checklist" id="reviewChecklist">
+        <li><label><input type="checkbox" class="review"> The flag name matches the flag your app code will read.</label></li>
+        <li><label><input type="checkbox" class="review"> Every variation has a key — a variation without a key records no exposures. <code>control</code> is reserved for the control.</label></li>
+        <li><label><input type="checkbox" class="review"> The success event name is spelled exactly as your code sends it (case-sensitive).</label></li>
+        <li><label><input type="checkbox" class="review"> I understand starting the experiment locks the flag — I will start it only after the code is shipped.</label></li>
+      </ol>
+      <p class="hint">Tick all four boxes to enable the copy buttons. This is the human-approval gate Track 02 asks for.</p>
+
+      <h3>Step 1 — Create the flag + variations <span class="muted">(run in your terminal, after <code>flagsmith login</code> + <code>flagsmith init</code>)</span></h3>
+      <div class="codewrap"><pre id="outCli"></pre><button class="btn copy" data-copy="outCli">Copy</button></div>
+
+      <h3>Step 2 — Create the metric (JSON body)</h3>
+      <div class="codewrap"><pre id="outMetric"></pre><button class="btn copy" data-copy="outMetric">Copy</button></div>
+      <p class="hint">Run with: <code>flagsmith api api/v1/environments/&lt;environment key&gt;/experiment-metrics/ --input metric.json</code> — or paste the body into the Flagsmith dashboard.</p>
+
+      <h3>Step 3 — Create the experiment (JSON body)</h3>
+      <div class="codewrap"><pre id="outExperiment"></pre><button class="btn copy" data-copy="outExperiment">Copy</button></div>
+      <p class="hint">Run with: <code>flagsmith api api/v1/environments/&lt;environment key&gt;/experiments/ --input experiment.json</code>. Do <strong>not</strong> start it yet — starting locks the flag. Ship the code first, then start.</p>
+    </div>
+  </section>
+
+  <!-- 2. SDK GENERATOR -->
+  <section class="card">
+    <h2>2 · SDK code generator</h2>
+    <p class="hint">Init + exposure + conversion + event flush, with your environment key inserted. Pick your stack:</p>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="js">JavaScript / React</button>
+      <button class="tab" data-tab="py">Python</button>
+      <button class="tab" data-tab="node">Node.js</button>
+    </div>
+    <div class="codewrap"><pre id="sdkCode"></pre><button class="btn copy" data-copy="sdkCode">Copy</button></div>
+    <p class="hint">SDK versions that can send experiment events: JS/React <code>@flagsmith/flagsmith</code> 12.4.0+, Python <code>flagsmith</code> 6.3.0+, Node.js <code>@flagsmith/nodejs</code> 9.1.0+ (the older <code>flagsmith-nodejs</code> package cannot send events).</p>
+  </section>
+
+  <!-- 3. SIMULATOR -->
+  <section class="card">
+    <h2>3 · Traffic simulator generator</h2>
+    <p class="hint">No real traffic yet? Simulate a few hundred unique users so results appear in minutes — the official setup prompt's own trick. The script uses <code>@flagsmith/nodejs</code> 9.5.0 and the event-sending SDK.</p>
+    <div class="grid3">
+      <label>Simulated users
+        <input id="simUsers" type="number" min="10" max="5000" value="300">
+      </label>
+      <label>Conversion rate — control (%)
+        <input id="simConvA" type="number" min="0" max="100" value="10">
+      </label>
+      <label>Conversion rate — variant (%)
+        <input id="simConvB" type="number" min="0" max="100" value="14">
+      </label>
+    </div>
+    <button id="genSim" class="btn primary">Generate simulator script</button>
+    <div class="codewrap" id="simWrap" hidden><pre id="simCode"></pre><button class="btn copy" data-copy="simCode">Copy</button></div>
+    <p class="hint">Run with <code>npm i @flagsmith/nodejs@9.5.0</code> then <code>node simulate.mjs</code>. Exposures and conversions are joined per identity, so the script uses one stable ID per simulated user.</p>
+  </section>
+
+  <!-- 4. LIVE RESULTS (dogfood panel, gated by results_panel flag) -->
+  <section class="card" id="resultsSection">
+    <h2>4 · Live results</h2>
+    <p class="hint">Paste an experiment ID from your Flagsmith dashboard and fetch its statistical results straight from the Flagsmith API, using your environment key. Nothing here is simulated — if there is no experiment yet, the panel says so.</p>
+    <div class="grid2">
+      <label>Experiment ID
+        <input id="expId" type="text" placeholder="e.g. 42 (from the dashboard URL)">
+      </label>
+      <div class="btnrow"><button id="fetchResults" class="btn primary">Fetch live results</button>
+      <a class="btn" href="https://app.flagsmith.com/project/56985" target="_blank" rel="noopener">Open Flagsmith dashboard ↗</a></div>
+    </div>
+    <div id="resultsEmpty" class="empty">
+      <strong>No experiment yet.</strong><br>
+      Run the generated commands from section 1, ship the SDK code from section 2, send traffic with the simulator from section 3 — then paste the experiment ID here. Results refresh at most once every 5 minutes in Flagsmith; use the dashboard Refresh button if the numbers look stale.
+    </div>
+    <div id="resultsOut" hidden></div>
+    <div id="resultsError" class="error" hidden></div>
+  </section>
+
+  <!-- 5. PRE-FLIGHT -->
+  <section class="card">
+    <h2>5 · Pre-flight checks</h2>
+    <p class="hint">The traps from the official setup prompt, checked before you start.</p>
+    <ul class="checks" id="preflight">
+      <li data-check="flagname">Flag name is lowercase with only letters, numbers, <code>_</code> and <code>-</code>.</li>
+      <li data-check="varkeys">Every variation has a unique key, and <code>control</code> is only used for the control.</li>
+      <li data-check="event">Success event name is set — remember it is <strong>case-sensitive</strong> and must match the code exactly.</li>
+      <li data-check="sdk">Your SDK can send events: JS/React 12.4.0+ · Python 6.3.0+ · Node.js <code>@flagsmith/nodejs</code> 9.1.0+ · Java 8.2.0+ · Go v5.3.0+ · Flutter 6.2.0+.</li>
+      <li data-check="mcp">Don't use the Flagsmith MCP server to start experiments — it can't. Use the CLI / API commands above.</li>
+      <li data-check="warehouse">Experimentation needs a warehouse connection on the environment. <button id="checkWarehouse" class="btn small">Check warehouse (live)</button> <span id="warehouseOut" class="muted"></span><br><span class="muted">If none is connected, see <a href="https://docs.flagsmith.com/experimentation/connect-a-warehouse" target="_blank" rel="noopener">connect a warehouse</a> — without it, no results can be computed.</span></li>
+    </ul>
+  </section>
+
+  <section class="card about">
+    <h2>About FlagPilot</h2>
+    <p>FlagPilot automates the <a href="https://docs.flagsmith.com/experimentation/set-up-with-a-coding-agent" target="_blank" rel="noopener">official Flagsmith setup prompt for coding agents</a> (8 steps, ~136 lines) into a 2-minute form. It does not replace the prompt — it is built on it, and credits it. No backend, no secrets in the browser: the Management API is never called from this page, so the tool emits commands and JSON for you to run in your own terminal after review.</p>
+    <p><strong>Limitations (honest):</strong> this page cannot create flags, metrics or experiments by itself — that needs your terminal and your login. Results need a warehouse-connected environment and real or simulated traffic. The demo Flagsmith project used here is the free Cloud tier (50k requests/month, Experimentation included).</p>
+    <p class="muted">Built for <a href="https://www.wemakedevs.org/hackathons/flagsmith" target="_blank" rel="noopener">Toggle Wars — Flagsmith Experimentation Hackathon</a>, Track 02: AI Agents and Feature Flags. Repo: <a href="https://github.com/Herman-234/flagpilot" target="_blank" rel="noopener">Herman-234/flagpilot</a> (MIT). Live demo: <a href="https://herman-234.github.io/flagpilot/">herman-234.github.io/flagpilot</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>FlagPilot · MIT · Built with the Flagsmith JS SDK · Flagsmith is open source (BSD-3-Clause) by Bullet Train Ltd.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
